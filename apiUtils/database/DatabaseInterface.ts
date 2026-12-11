@@ -9,6 +9,7 @@ export interface Release {
   commitHash: string;
   commitMessage: string;
   updateId?: string;
+  patches?: ReleasePatch[];
 }
 
 export interface Tracking {
@@ -59,6 +60,23 @@ export interface AuditLogRecord extends AuditLogInput {
   createdAt: string;
 }
 
+export interface BundlePatchKey {
+  channel: UpdateChannel;
+  runtimeVersion: string;
+  platform: 'ios' | 'android';
+  baseUpdateId: string;
+  targetUpdateId: string;
+}
+
+export interface BundlePatch extends BundlePatchKey {
+  patchHash: string;
+  storagePath: string;
+  size: number;
+  fullSize: number;
+}
+
+export type ReleasePatch = Pick<BundlePatch, 'platform' | 'baseUpdateId' | 'size' | 'fullSize'>;
+
 export interface DatabaseInterface {
   createRelease(release: Omit<Release, 'id'>): Promise<Release>;
   getRelease(id: string): Promise<Release | null>;
@@ -71,6 +89,14 @@ export interface DatabaseInterface {
     runtimeVersion: string,
     channel: UpdateChannel
   ): Promise<Release | null>;
+  getRecentPatchBases(
+    runtimeVersion: string,
+    channel: UpdateChannel,
+    targetUpdateId: string,
+    limit: number
+  ): Promise<{ updateId: string; path: string }[]>;
+  saveBundlePatch(patch: BundlePatch): Promise<void>;
+  getBundlePatch(key: BundlePatchKey): Promise<BundlePatch | null>;
   createApiKey(apiKey: {
     name: string;
     channel: UpdateChannel;

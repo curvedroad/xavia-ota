@@ -25,6 +25,7 @@ import moment from 'moment';
 import { useEffect, useRef, useState } from 'react';
 import { SlRefresh } from 'react-icons/sl';
 
+import { ReleasePatch } from '../apiUtils/database/DatabaseInterface';
 import Layout from '../components/Layout';
 import ProtectedRoute from '../components/ProtectedRoute';
 import { showToast } from '../components/toast';
@@ -39,6 +40,8 @@ interface Release {
   commitMessage: string | null;
   channel: 'production' | 'qa';
   storagePresent: boolean;
+  updateId: string;
+  patches: ReleasePatch[];
 }
 
 export default function ReleasesPage() {
@@ -89,7 +92,7 @@ export default function ReleasesPage() {
             {error && <Text color="red.500">{error}</Text>}
 
             {!loading && !error && (
-              <Table variant="simple">
+              <Table variant="simple" size="sm" sx={{ 'th, td': { px: 2 } }}>
                 <Thead>
                   <Tr>
                     <Th>Name</Th>
@@ -99,10 +102,11 @@ export default function ReleasesPage() {
                     <Th>Commit Message</Th>
                     <Th>Timestamp (UTC)</Th>
                     <Th>File Size</Th>
+                    <Th>Patches</Th>
                     <Th>Actions</Th>
                   </Tr>
                 </Thead>
-                <Tbody>
+                <Tbody whiteSpace="nowrap">
                   {releases
                     .sort(
                       (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
@@ -133,10 +137,11 @@ export default function ReleasesPage() {
                               </Text>
                             </Tooltip>
                           </Td>
-                          <Td className="min-w-[14rem]">
-                            {moment(release.timestamp).utc().format('MMM, Do  HH:mm')}
-                          </Td>
+                          <Td>{moment(release.timestamp).utc().format('MMM, Do  HH:mm')}</Td>
                           <Td>{formatFileSize(release.size)}</Td>
+                          <Td>
+                            <PatchSummary release={release} releases={releases} />
+                          </Td>
                           <Td justifyItems="center">
                             {isActive ? (
                               <Tag size="lg" colorScheme="green">
@@ -238,4 +243,32 @@ function formatFileSize(bytes: number): string {
   const sizes = ['Bytes', 'KB', 'MB', 'GB'];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+function PatchSummary({ release, releases }: { release: Release; releases: Release[] }) {
+  const { patches } = release;
+  if (patches.length === 0) return <Text color="gray.500">None</Text>;
+
+  const count = (platform: string) => patches.filter((p) => p.platform === platform).length;
+  const details = patches.map(({ platform, baseUpdateId, size, fullSize }) => {
+    const base = releases.find(
+      (r) =>
+        r.updateId === baseUpdateId &&
+        r.channel === release.channel &&
+        r.runtimeVersion === release.runtimeVersion
+    );
+    const name = base?.path.split('/').pop()?.replace('.zip', '') ?? baseUpdateId;
+    const saved = Math.round((1 - size / fullSize) * 100);
+    return `${platform} from ${name}: ${formatFileSize(size)} / ${formatFileSize(
+      fullSize
+    )} (-${saved}%)`;
+  });
+
+  return (
+    <Tooltip label={details.join('\n')} whiteSpace="pre" maxW="none">
+      <Text>
+        iOS {count('ios')} · Android {count('android')}
+      </Text>
+    </Tooltip>
+  );
 }

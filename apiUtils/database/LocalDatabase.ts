@@ -4,6 +4,8 @@ import {
   ApiKeyRecord,
   AuditLogInput,
   AuditLogRecord,
+  BundlePatch,
+  BundlePatchKey,
   DatabaseInterface,
   Release,
   Tracking,
@@ -47,6 +49,68 @@ export class PostgresDatabase implements DatabaseInterface {
       FROM ${Tables.RELEASES} WHERE path = $1
     `;
     const { rows } = await this.pool.query(query, [path]);
+    return rows[0] || null;
+  }
+
+  async getRecentPatchBases(
+    runtimeVersion: string,
+    channel: UpdateChannel,
+    targetUpdateId: string,
+    limit: number
+  ): Promise<{ updateId: string; path: string }[]> {
+    const query = `
+      SELECT update_id as "updateId", path FROM (
+        SELECT DISTINCT ON (update_id) update_id, path, timestamp
+        FROM ${Tables.RELEASES}
+        WHERE runtime_version = $1 AND channel = $2 AND update_id <> $3
+        ORDER BY update_id, timestamp DESC
+      ) recent
+      ORDER BY timestamp DESC
+      LIMIT $4
+    `;
+    const { rows } = await this.pool.query(query, [runtimeVersion, channel, targetUpdateId, limit]);
+    return rows;
+  }
+
+  async saveBundlePatch(patch: BundlePatch): Promise<void> {
+    const query = `
+      INSERT INTO ${Tables.BUNDLE_PATCHES} (channel, runtime_version, platform, base_update_id,
+        target_update_id, patch_hash, storage_path, size, full_size)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      ON CONFLICT (channel, runtime_version, platform, base_update_id, target_update_id)
+      DO UPDATE SET patch_hash = EXCLUDED.patch_hash, storage_path = EXCLUDED.storage_path,
+        size = EXCLUDED.size, full_size = EXCLUDED.full_size, created_at = CURRENT_TIMESTAMP
+    `;
+    await this.pool.query(query, [
+      patch.channel,
+      patch.runtimeVersion,
+      patch.platform,
+      patch.baseUpdateId,
+      patch.targetUpdateId,
+      patch.patchHash,
+      patch.storagePath,
+      patch.size,
+      patch.fullSize,
+    ]);
+  }
+
+  async getBundlePatch(key: BundlePatchKey): Promise<BundlePatch | null> {
+    const query = `
+      SELECT channel, runtime_version as "runtimeVersion", platform,
+        base_update_id as "baseUpdateId", target_update_id as "targetUpdateId",
+        patch_hash as "patchHash", storage_path as "storagePath",
+        size, full_size as "fullSize"
+      FROM ${Tables.BUNDLE_PATCHES}
+      WHERE channel = $1 AND runtime_version = $2 AND platform = $3
+        AND base_update_id = $4 AND target_update_id = $5
+    `;
+    const { rows } = await this.pool.query(query, [
+      key.channel,
+      key.runtimeVersion,
+      key.platform,
+      key.baseUpdateId,
+      key.targetUpdateId,
+    ]);
     return rows[0] || null;
   }
 
@@ -123,8 +187,17 @@ export class PostgresDatabase implements DatabaseInterface {
   async listReleases(): Promise<Release[]> {
     const query = `
       SELECT id, channel, runtime_version as "runtimeVersion", path, timestamp,
-        commit_hash as "commitHash", commit_message as "commitMessage", update_id as "updateId"
-      FROM ${Tables.RELEASES}
+        commit_hash as "commitHash", commit_message as "commitMessage", update_id as "updateId",
+        ARRAY(
+          SELECT json_build_object('platform', platform, 'baseUpdateId', base_update_id,
+            'size', size, 'fullSize', full_size)
+          FROM ${Tables.BUNDLE_PATCHES} patch
+          WHERE patch.channel = release.channel
+            AND patch.runtime_version = release.runtime_version
+            AND patch.target_update_id = release.update_id
+          ORDER BY platform DESC, size
+        ) as patches
+      FROM ${Tables.RELEASES} release
       ORDER BY timestamp DESC
     `;
 

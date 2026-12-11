@@ -6,6 +6,7 @@ export enum Tables {
   RELEASES_TRACKING = 'releases_tracking',
   API_KEYS = 'ota_api_keys',
   AUDIT_LOGS = 'ota_audit_logs',
+  BUNDLE_PATCHES = 'ota_bundle_patches',
 }
 
 export class DatabaseFactory {

@@ -33,7 +33,7 @@ export interface ZipEntryHash {
 }
 
 // Keep values within maxBytes, evicting the least recently used first (Map order).
-class LruByteCache {
+export class LruByteCache {
   private values: Map<string, Buffer> = new Map();
 
   get(key: string): Buffer | undefined {
