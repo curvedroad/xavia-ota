@@ -2,6 +2,7 @@ import mime from 'mime';
 import { NextApiRequest, NextApiResponse } from 'next';
 import nullthrows from 'nullthrows';
 
+import { BundlePatchHelper } from '../../apiUtils/helpers/BundlePatchHelper';
 import { UpdateHelper } from '../../apiUtils/helpers/UpdateHelper';
 import { ZipHelper } from '../../apiUtils/helpers/ZipHelper';
 import { getClientUpdateChannel } from '../../apiUtils/security/channel';
@@ -63,6 +64,30 @@ export default async function assetsEndpoint(req: NextApiRequest, res: NextApiRe
       return;
     }
 
+    if (isLaunchAsset) {
+      res.setHeader('vary', 'A-IM, Expo-Current-Update-ID, Expo-Requested-Update-ID');
+      const baseUpdateId = getHeader(req, 'expo-current-update-id');
+      const targetUpdateId = getHeader(req, 'expo-requested-update-id');
+      if (getHeader(req, 'a-im') === 'bsdiff' && baseUpdateId && targetUpdateId) {
+        const patch = await BundlePatchHelper.getPatch({
+          channel,
+          runtimeVersion,
+          platform,
+          baseUpdateId,
+          targetUpdateId,
+        });
+        if (patch) {
+          res.statusCode = 226;
+          res.setHeader('im', 'bsdiff');
+          res.setHeader('expo-base-update-id', baseUpdateId);
+          res.setHeader('cache-control', 'private, no-store');
+          res.setHeader('content-type', 'application/octet-stream');
+          res.end(patch);
+          return;
+        }
+      }
+    }
+
     const asset = await ZipHelper.getCachedFileFromZip(updateBundlePath, zip, assetPath);
 
     res.statusCode = 200;
@@ -77,4 +102,9 @@ export default async function assetsEndpoint(req: NextApiRequest, res: NextApiRe
     res.statusCode = 500;
     res.json({ error: 'Failed to load asset.' });
   }
+}
+
+function getHeader(req: NextApiRequest, name: string): string | undefined {
+  const value = req.headers[name];
+  return (Array.isArray(value) ? value[0] : value)?.toLowerCase();
 }

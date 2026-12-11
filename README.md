@@ -16,6 +16,7 @@ A self-hosted Over-The-Air (OTA) updates server for Expo/RN applications that gi
   - [Key Features](#key-features)
   - [Deployment](#deployment)
   - [Local Development](#local-development)
+  - [Bundle Patches](#bundle-patches)
   - [Code Signing](#code-signing)
   - [React Native app configuration](#react-native-app-configuration)
   - [Publish App Update](#publish-app-update)
@@ -116,6 +117,23 @@ The server and admin dashboard will be available at `http://localhost:3000`.
 
 Refer to [Storage & Database Configuration](./docs/supportedStorageAlternatives.md) for more configuration options.
 
+
+## Bundle Patches
+
+새 업데이트를 올리면 같은 채널·런타임의 최근 업데이트 3개와 비교해 JS 번들 patch를 만들어 둡니다. 앱이 그중 하나를 쓰고 있으면 전체 번들 대신 patch(HTTP 226)를 받습니다. 앱 설정은 필요 없습니다(expo-updates SDK 56 이상).
+
+- patch는 업로드 응답 뒤에 하나씩 만듭니다. 준비 전이거나 만들지 못했으면 앱은 전체 번들을 받습니다.
+- 첫 설치 후 첫 업데이트, 더 오래된 버전, 이미지·폰트는 patch 대상이 아닙니다.
+- `BUNDLE_DIFFING_ENABLED=0`이면 생성과 응답을 모두 끕니다.
+- 서버를 배포하기 전에 `containers/database/schema/bundle_patches.sql`을 DB에 적용해야 합니다.
+- 20MB 번들 기준 patch 하나를 만드는 동안 메모리를 약 380MB 더 씁니다.
+
+업로드 뒤 서버 로그에 `Bundle patch ready`가 나오면, 이전 업데이트 ID로 확인할 수 있습니다.
+```bash
+curl -s -o /dev/null -w '%{http_code} %{size_download}\n' '<manifest의 launchAsset.url>' \
+  -H 'A-IM: bsdiff' -H 'Expo-Current-Update-ID: <이전 업데이트 ID>' \
+  -H 'Expo-Requested-Update-ID: <manifest의 id>'
+```
 
 ## Code Signing 
 

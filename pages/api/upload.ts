@@ -4,6 +4,7 @@ import { NextApiRequest, NextApiResponse } from 'next';
 import formidable from 'formidable';
 
 import { DatabaseFactory } from '../../apiUtils/database/DatabaseFactory';
+import { BundlePatchHelper } from '../../apiUtils/helpers/BundlePatchHelper';
 import { HashHelper } from '../../apiUtils/helpers/HashHelper';
 import { ZipHelper } from '../../apiUtils/helpers/ZipHelper';
 import { getLogger } from '../../apiUtils/logger';
@@ -151,6 +152,8 @@ export default async function uploadHandler(req: NextApiRequest, res: NextApiRes
       metadata: { channel, runtimeVersion, commitHash, updateId },
     });
     res.status(200).json({ success: true, path, releaseId: release.id });
+
+    BundlePatchHelper.enqueue({ channel, runtimeVersion, updateId, zip: zipContent });
   } catch (error) {
     const status = error instanceof UploadValidationError ? 400 : 500;
     await recordAudit({

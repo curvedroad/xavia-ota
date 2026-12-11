@@ -16,6 +16,8 @@ jobs:
         with:
           node-version: 22.22.3
           cache: npm
+      - name: Install bzip2 headers for the bundle patch tests
+        run: sudo apt-get update && sudo apt-get install -y libbz2-dev
       - name: Install dependencies
         run: npm ci
         env:
