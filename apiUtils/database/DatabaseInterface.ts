@@ -9,6 +9,7 @@ export interface Release {
   commitHash: string;
   commitMessage: string;
   updateId?: string;
+  patches?: ReleasePatch[];
 }
 
 export interface Tracking {
@@ -73,6 +74,8 @@ export interface BundlePatch extends BundlePatchKey {
   size: number;
   fullSize: number;
 }
+
+export type ReleasePatch = Pick<BundlePatch, 'platform' | 'baseUpdateId' | 'size' | 'fullSize'>;
 
 export interface DatabaseInterface {
   createRelease(release: Omit<Release, 'id'>): Promise<Release>;

@@ -187,8 +187,17 @@ export class PostgresDatabase implements DatabaseInterface {
   async listReleases(): Promise<Release[]> {
     const query = `
       SELECT id, channel, runtime_version as "runtimeVersion", path, timestamp,
-        commit_hash as "commitHash", commit_message as "commitMessage", update_id as "updateId"
-      FROM ${Tables.RELEASES}
+        commit_hash as "commitHash", commit_message as "commitMessage", update_id as "updateId",
+        ARRAY(
+          SELECT json_build_object('platform', platform, 'baseUpdateId', base_update_id,
+            'size', size, 'fullSize', full_size)
+          FROM ${Tables.BUNDLE_PATCHES} patch
+          WHERE patch.channel = release.channel
+            AND patch.runtime_version = release.runtime_version
+            AND patch.target_update_id = release.update_id
+          ORDER BY platform DESC, size
+        ) as patches
+      FROM ${Tables.RELEASES} release
       ORDER BY timestamp DESC
     `;
 
