@@ -126,7 +126,8 @@ export default async function manifestEndpoint(req: NextApiRequest, res: NextApi
           runtimeVersion,
           channel,
           platform,
-          protocolVersion
+          protocolVersion,
+          releaseRecord?.timestamp
         );
       } else if (updateType === UpdateType.ROLLBACK) {
         logger.info('Rollback is available.');
@@ -165,7 +166,8 @@ async function putUpdateInResponseAsync(
   runtimeVersion: string,
   channel: UpdateChannel,
   platform: string,
-  protocolVersion: number
+  protocolVersion: number,
+  releaseTimestamp?: string
 ): Promise<void> {
   const currentUpdateId = req.headers['expo-current-update-id'];
   const { metadataJson, createdAt, id } = await UpdateHelper.getMetadataAsync({
@@ -187,7 +189,7 @@ async function putUpdateInResponseAsync(
   const platformSpecificMetadata = metadataJson.fileMetadata[platform];
   const manifest = {
     id: HashHelper.convertSHA256HashToUUID(id),
-    createdAt,
+    createdAt: releaseTimestamp ? new Date(releaseTimestamp).toISOString() : createdAt,
     runtimeVersion,
     assets: await Promise.all(
       (platformSpecificMetadata.assets as any[]).map((asset: any) =>

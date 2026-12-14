@@ -227,7 +227,7 @@ describe('Manifest API', () => {
           },
         },
       },
-      createdAt: '2024-03-20T00:00:00Z',
+      createdAt: '2099-01-01T00:00:00Z',
       id: 'test-id',
     };
 
@@ -283,6 +283,9 @@ describe('Manifest API', () => {
       expect.any(String),
       expect.any(Object)
     );
+    const manifestJson = mockFormData.append.mock.calls.find(([name]) => name === 'manifest')[1];
+    // 요청 시각이 아니라 릴리스 업로드 시각이 createdAt으로 나가야 한다.
+    expect(JSON.parse(manifestJson).createdAt).toBe('2024-03-20T00:00:00.000Z');
   });
 
   it('should handle rollback update successfully', async () => {
