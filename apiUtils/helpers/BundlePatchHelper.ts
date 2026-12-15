@@ -19,7 +19,8 @@ const logger = getLogger('BundlePatchHelper');
 
 const PLATFORMS = ['ios', 'android'] as const;
 const UPDATE_ID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-const MAX_BASES = 3;
+// -1은 같은 런타임·채널의 모든 이전 릴리스를 대상으로 한다.
+const MAX_BASES = -1;
 // bsdiff는 번들 크기의 약 18배 메모리를 쓴다.
 const MAX_BUNDLE_BYTES = 32 * 1024 * 1024;
 const TOOL_TIMEOUT_MS = 3 * 60 * 1000;

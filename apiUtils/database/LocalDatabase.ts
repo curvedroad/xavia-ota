@@ -58,6 +58,8 @@ export class PostgresDatabase implements DatabaseInterface {
     targetUpdateId: string,
     limit: number
   ): Promise<{ updateId: string; path: string }[]> {
+    // 무제한 조회에서는 이전 릴리스가 쌓일수록 패치 생성 시간이 늘어난다.
+    const unlimited = limit === -1;
     const query = `
       SELECT update_id as "updateId", path FROM (
         SELECT DISTINCT ON (update_id) update_id, path, timestamp
@@ -66,9 +68,10 @@ export class PostgresDatabase implements DatabaseInterface {
         ORDER BY update_id, timestamp DESC
       ) recent
       ORDER BY timestamp DESC
-      LIMIT $4
+      ${unlimited ? '' : 'LIMIT $4'}
     `;
-    const { rows } = await this.pool.query(query, [runtimeVersion, channel, targetUpdateId, limit]);
+    const params = [runtimeVersion, channel, targetUpdateId];
+    const { rows } = await this.pool.query(query, unlimited ? params : [...params, limit]);
     return rows;
   }
 

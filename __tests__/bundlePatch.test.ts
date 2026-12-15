@@ -142,7 +142,7 @@ describe('bundle patches', () => {
 
   it('looks for bases only in the uploaded channel and runtime', async () => {
     await enqueue(await createZip({ ios: newBundle }));
-    expect(getRecentPatchBases).toHaveBeenCalledWith('1.0.0', 'qa', TARGET_ID, 3);
+    expect(getRecentPatchBases).toHaveBeenCalledWith('1.0.0', 'qa', TARGET_ID, -1);
     expect(records.map((record) => record.platform)).toEqual(['ios']);
     expect(await BundlePatchHelper.getPatch({ ...key('ios'), channel: 'production' })).toBeNull();
   });
