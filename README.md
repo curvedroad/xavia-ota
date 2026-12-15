@@ -71,6 +71,32 @@ The easiest way to deploy Xavia OTA is using our public Docker image. The image 
 
     ` docker run -d -p 3000:3000 xaviaio/xavia-ota -e HOST=http://localhost:3000 ...`
 
+### Push the Newsboy OTA server image
+
+Run these commands from the `xavia-ota` repository root.
+
+```bash
+# 1. Build the image for the cluster
+docker build --provenance=false --platform linux/amd64 \
+  -f dockerfile -t newsboy-ota-server:latest .
+
+# 2. Log in to the container registry
+docker login newsboy-container-registry.kr.ncr.ntruss.com
+
+# 3. Tag the image for the registry
+docker tag newsboy-ota-server:latest \
+  newsboy-container-registry.kr.ncr.ntruss.com/newsboy-ota-server:latest
+
+# 4. Push the image
+docker push newsboy-container-registry.kr.ncr.ntruss.com/newsboy-ota-server:latest
+
+# 5. Restart the deployment to pull the new image
+kubectl -n app-newsboy rollout restart deployment/newsboy-ota-server
+
+# 6. Check rollout status
+kubectl -n app-newsboy rollout status deployment/newsboy-ota-server
+```
+
 ### Load test your deployment setup
 Check [this](./docs/laod_testing.md) on how to run load testing for your OTA server in your deployment infrastructure.
 
